@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>BMX Courier SPB</title>
+<style>
+    body { margin:0; overflow:hidden; background:#87CEEB; }
+    canvas { display:block; margin:0 auto; background:#cce7ff; }
+</style>
+</head>
+<body>
+<canvas id="game" width="900" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let keys = {};
+let gravity = 0.6;
+let score = 0;
+
+document.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+document.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+class Player {
+    constructor() {
+        this.x = 100;
+        this.y = 350;
+        this.width = 40;
+        this.height = 60;
+        this.velY = 0;
+        this.onGround = true;
+    }
+
+    update() {
+        if (keys["w"]) this.y -= 4;
+        if (keys["s"]) this.y += 4;
+        if (keys["a"]) this.x -= 4;
+        if (keys["d"]) this.x += 4;
+
+        if (keys[" "] && this.onGround) {
+            this.velY = -12;
+            this.onGround = false;
+        }
+
+        this.velY += gravity;
+        this.y += this.velY;
+
+        if (this.y >= 350) {
+            this.y = 350;
+            this.velY = 0;
+            this.onGround = true;
+        }
+    }
+
+    draw() {
+        // Велосипед
+        ctx.fillStyle = "black";
+        ctx.beginPath();
+        ctx.arc(this.x, this.y+55, 15, 0, Math.PI*2);
+        ctx.arc(this.x+40, this.y+55, 15, 0, Math.PI*2);
+        ctx.fill();
+
+        // Тело (аниме-стиль)
+        ctx.fillStyle = "#ffcc99";
+        ctx.fillRect(this.x+15, this.y, 20, 40);
+
+        // Красная сумка
+        ctx.fillStyle = "red";
+        ctx.fillRect(this.x+5, this.y+10, 20, 25);
+    }
+}
+
+class Car {
+    constructor() {
+        this.x = canvas.width + Math.random()*300;
+        this.y = 380;
+        this.width = 60;
+        this.height = 30;
+        this.speed = 3 + Math.random()*2;
+    }
+
+    update() {
+        this.x -= this.speed;
+        if (this.x < -60) {
+            this.x = canvas.width + Math.random()*300;
+        }
+    }
+
+    draw() {
+        ctx.fillStyle = "#333";
+        ctx.fillRect(this.x, this.y, this.width, this.height);
+    }
+}
+
+class Package {
+    constructor() {
+        this.x = 400 + Math.random()*400;
+        this.y = 360;
+        this.size = 20;
+    }
+
+    draw() {
+        ctx.fillStyle = "yellow";
+        ctx.fillRect(this.x, this.y, this.size, this.size);
+    }
+}
+
+let player = new Player();
+let cars = [new Car(), new Car()];
+let pkg = new Package();
+
+function drawBackground() {
+    // Небо
+    ctx.fillStyle = "#87CEEB";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // Земля
+    ctx.fillStyle = "#5cb85c";
+    ctx.fillRect(0,400,canvas.width,100);
+
+    // Силуэт Исаакиевского
+    ctx.fillStyle = "#666";
+    ctx.beginPath();
+    ctx.arc(700, 250, 60, Math.PI, 2*Math.PI);
+    ctx.fill();
+    ctx.fillRect(640,250,120,150);
+
+    // Мост
+    ctx.fillRect(0,320,900,10);
+}
+
+function collision(a,b){
+    return a.x < b.x+b.width &&
+           a.x+a.width > b.x &&
+           a.y < b.y+b.height &&
+           a.y+a.height > b.y;
+}
+
+function gameLoop(){
+    drawBackground();
+
+    player.update();
+    player.draw();
+
+    cars.forEach(car=>{
+        car.update();
+        car.draw();
+        if(collision(player, car)){
+            score -= 1;
+        }
+    });
+
+    pkg.draw();
+    if(collision(player, {x:pkg.x,y:pkg.y,width:20,height:20})){
+        score += 10;
+        pkg = new Package();
+    }
+
+    if(keys["g"]){
+        score += 0.1; // звонок даёт микробонус
+    }
+
+    ctx.fillStyle="black";
+    ctx.font="20px Arial";
+    ctx.fillText("Очки: "+Math.floor(score),20,30);
+
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+
+// Лёгкая фоновая музыка
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playMusic(){
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type="sine";
+    osc.frequency.value=220;
+    gain.gain.value=0.03;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+}
+document.body.addEventListener("click", playMusic, {once:true});
+</script>
+</body>
+</html>
